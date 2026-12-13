@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1f6ed">
+<meta name="referrer" content="no-referrer">
+<title>PFCカロリーログ</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;color:#193729;background:#f1f6ed;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:0}main{max-width:640px;margin:auto;padding:26px 16px max(32px, env(safe-area-inset-bottom))}
+h1{margin:5px 0 7px;font-size:clamp(26px,7vw,40px);letter-spacing:-.035em}h2{margin:0;font-size:16px}p{margin:0}
+.eyebrow{font-size:10px;font-weight:800;letter-spacing:.23em;color:#4b705b}
+header{margin:5px 3px 22px}.day{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:8px;margin-bottom:16px}.datebox{text-align:center;position:relative}.datebox strong{display:block;font-size:17px}.datebox label{display:inline-block;color:#426452;font-size:12px;padding-top:4px}.datebox input{width:121px;font-size:16px;min-height:34px;padding:4px 3px;border:0;background:transparent;vertical-align:middle;text-align:center}
+button{min-height:44px;border:1px solid #c8dacc;border-radius:11px;background:#fff;color:#193729;font:inherit;font-weight:700;padding:8px 12px;cursor:pointer}button:hover{background:#ecf5ed}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #438e73;outline-offset:2px}
+.card{background:#fff;border:1px solid #dbe6d8;border-radius:20px;padding:18px;margin:12px 0;box-shadow:0 2px 7px #234b3610}.cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.total{margin-top:6px;display:flex;align-items:baseline;gap:7px;flex-wrap:wrap}.total strong{font-size:clamp(35px,10vw,55px);line-height:1.15;letter-spacing:-.06em}.total span{color:#426452;font-weight:700}.meter{width:100%;height:10px;display:block;margin:10px 0 9px;border:0;border-radius:8px;overflow:hidden;background:#e4eee3;accent-color:#2b795b}.meter::-webkit-progress-bar{background:#e4eee3}.meter::-webkit-progress-value{background:#2b795b;border-radius:8px}.meter::-moz-progress-bar{background:#2b795b;border-radius:8px}
+#balance{font-size:13px;font-weight:700;color:#426452}.over{color:#a43c27!important}
+.macros,.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.macros{margin-top:16px}.macro{padding:9px 7px;border-radius:12px;background:#e9f4ef;min-width:0}.macro.f{background:#fff2dd}.macro.c{background:#eaf0fa}.macrolabel{display:block;font-size:11px;font-weight:700}.macro strong{font-size:22px;white-space:nowrap}.macro small{margin-left:2px}
+.primary{background:#226347;color:#fff;border-color:#226347}.primary:hover{background:#194b35}.big{width:100%;margin-top:12px}.quiet{color:#426452}.formgrid{display:grid;gap:10px;margin-top:12px}.formgrid .pair{display:grid;grid-template-columns:1.1fr 1fr;gap:8px}.formgrid label, #goalForm label{display:grid;gap:5px;font-size:13px;font-weight:700}.formgrid input,.formgrid select,#goalForm input{width:100%;min-width:0;min-height:44px;border:1px solid #c8dacc;border-radius:9px;background:white;color:inherit;padding:8px;font-size:16px;font-family:inherit}
+.hint{font-size:12px;color:#426452;line-height:1.55}.err{color:#a43c27;line-height:1.45;font-size:13px}.buttonrow{display:flex;gap:7px;flex-wrap:wrap;align-items:center}.buttonrow>*{flex:1}.buttonrow .primary{flex:1.7}
+ol{list-style:none;padding:0;margin:10px 0 0}.meal{padding:12px 0;border-top:1px solid #e5ece3;display:grid;gap:4px}.mealtop{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.mealtop b{overflow-wrap:anywhere}.mealtop span{flex-shrink:0;font-weight:700}.mealnote{font-size:12px;color:#426452}.actions{display:flex;justify-content:flex-end;gap:6px}.empty{padding:15px 0;color:#426452;font-size:14px}
+details{padding:10px 4px;font-size:13px}summary{cursor:pointer;font-weight:700;color:#426452;padding:8px 0}details p{line-height:1.6;margin:8px 0 10px}footer{color:#426452}dialog{width:min(91vw,390px);padding:19px;border-radius:18px;border:1px solid #dbe6d8;color:inherit}dialog::backdrop{background:#152b22aa}.status{font-size:13px;margin-top:7px}.status:empty,.err:empty{display:none}[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<header><p class="eyebrow">FOOD JOURNAL</p><h1>PFCカロリーログ</h1><p class="hint">1日の食事と栄養を、ひと目で。</p></header>
+<nav class="day" aria-label="記録日"><button id="prev" type="button" aria-label="前の日">‹</button><div class="datebox"><strong id="dateTitle"></strong><label>日付 <input id="datePick" type="date" aria-label="日付" min="1900-01-01" max="9999-12-31"></label></div><button id="next" type="button" aria-label="次の日">›</button></nav>
+<section class="card" aria-labelledby="summaryTitle"><div class="cardhead"><h2 id="summaryTitle">栄養サマリー</h2><button id="goalOpen" type="button">上限を変更</button></div>
+<div class="total"><strong id="kcalTotal">0</strong><span> / <b id="goalText">2,000</b> kcal</span></div><progress id="meter" class="meter" max="2000" value="0" aria-label="カロリー上限に対する摂取量"></progress><p id="balance"></p>
+<div class="macros"><div class="macro"><span class="macrolabel">P たんぱく質</span><strong id="pTotal">0</strong><small>g</small></div><div class="macro f"><span class="macrolabel">F 脂質</span><strong id="fTotal">0</strong><small>g</small></div><div class="macro c"><span class="macrolabel">C 炭水化物</span><strong id="cTotal">0</strong><small>g</small></div></div>
+<button class="primary big" id="add" type="button">＋ 食事を記録</button><p id="status" role="status" class="status"></p></section>
+<section class="card" id="editor" hidden aria-labelledby="editorTitle"><h2 id="editorTitle">食事を記録</h2><form id="mealForm" class="formgrid">
+<label>食事・食品名<input id="mealName" required maxlength="120" placeholder="例：鶏むね肉とごはん"></label>
+<div class="pair"><label>食事区分<select id="mealType"><option>朝食</option><option selected>昼食</option><option>夕食</option><option>間食</option></select></label><label>カロリー（kcal）<input type="number" id="cal" min="0" max="99999" step="any" inputmode="decimal" placeholder="空欄ならPFCから概算"></label></div>
+<div class="fields"><label>たんぱく質（g）<input type="number" id="p" min="0" max="9999" step="any" inputmode="decimal" placeholder="0"></label><label>脂質（g）<input type="number" id="f" min="0" max="9999" step="any" inputmode="decimal" placeholder="0"></label><label>炭水化物（g）<input type="number" id="c" min="0" max="9999" step="any" inputmode="decimal" placeholder="0"></label></div>
+<p class="hint" id="calcHint">食品表示のカロリーが分かる場合は、その値を入力してください。</p><p class="err" id="formErr" role="alert"></p>
+<div class="buttonrow"><button type="button" id="cancel">キャンセル</button><button class="primary" type="submit">保存</button></div></form></section>
+<section class="card" aria-labelledby="mealsTitle"><div class="cardhead"><h2 id="mealsTitle">この日の食事</h2><span id="count" class="hint"></span></div><p id="empty" class="empty">まだ食事の記録はありません。</p><ol id="mealList"></ol></section>
+<footer><details><summary>保存先とバックアップ</summary><p>食事記録と上限はこのブラウザにだけ保存され、公開・自動同期されません。端末の変更や履歴消去に備え、定期的にバックアップを保存できます。</p><div class="buttonrow"><button id="export" type="button">バックアップを保存</button><button id="import" type="button">取り込む</button></div><input id="backupFile" type="file" accept=".json,application/json" hidden></details></footer>
+<dialog id="goalDialog"><h2>1日のカロリー上限</h2><form class="formgrid" id="goalForm"><label>上限（kcal）<input id="goalInput" type="number" min="1" max="99999" step="1" required inputmode="numeric"></label><div class="buttonrow"><button id="goalCancel" type="button">キャンセル</button><button class="primary" type="submit">上限を保存</button></div></form></dialog>
+</main>
+<script>
+'use strict';
+const KEY='pfc-calorie-log.v1', TYPES=['朝食','昼食','夕食','間食'];
+const $=id=>document.getElementById(id);
+const round=x=>Math.round((x+Number.EPSILON)*10)/10;
+const fmt=x=>new Intl.NumberFormat('ja-JP',{maximumFractionDigits:1}).format(round(x));
+const validnum=(n,max)=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=max;
+const goalOk=x=>Number.isInteger(x)&&x>0&&x<=99999;
+function dateISO(d){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
+function dateObj(s){return new Date(s+'T12:00:00')}
+function dateValid(s){return typeof s==='string'&&/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(s)&&s>='1900-01-01'&&s<='9999-12-31'&&dateISO(dateObj(s))===s}
+const today=()=>dateISO(new Date());
+const newID=()=>crypto.randomUUID?.()??(Date.now().toString(36)+Math.random().toString(36).slice(2));
+const kcalFrom=(p,f,c)=>round(4*p+9*f+4*c);
+function validEntry(e){return e&&typeof e.id==='string'&&e.id.length>0&&e.id.length<=100&&dateValid(e.date)&&TYPES.includes(e.type)&&typeof e.name==='string'&&e.name.trim().length>0&&e.name.length<=120&&validnum(e.p,9999)&&validnum(e.f,9999)&&validnum(e.c,9999)&&validnum(e.kcal,99999)}
+let saved, state={goal:2000,meals:[]}, day=today(), editing=null;
+try{saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved&&goalOk(saved.goal)&&Array.isArray(saved.meals)&&saved.meals.every(validEntry))state=saved;}catch{notify('ブラウザの保存データを読み込めませんでした。',true);}
+function notify(msg,bad=false){$('status').textContent=msg;$('status').classList.toggle('err',bad);}
+function save(data){try{localStorage.setItem(KEY,JSON.stringify(data));state=data;return true}catch{notify('保存できませんでした。ブラウザの保存設定や空き容量をご確認ください。',true);return false}}
+function go(x){if(!dateValid(x))return;day=x;editing=null;$('editor').hidden=true;render()}
+function step(n){const d=dateObj(day);d.setDate(d.getDate()+n);go(dateISO(d))}
+function make(tag,value,cls){const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;}
+function render(){
+ $('datePick').value=day;
+ $('dateTitle').textContent=(day===today()?'今日 · ':'')+new Intl.DateTimeFormat('ja-JP',{month:'numeric',day:'numeric',weekday:'short'}).format(dateObj(day));
+ const meals=state.meals.filter(m=>m.date===day).sort((a,b)=>TYPES.indexOf(a.type)-TYPES.indexOf(b.type));
+ const t=meals.reduce((v,m)=>({p:v.p+m.p,f:v.f+m.f,c:v.c+m.c,kcal:v.kcal+m.kcal}),{p:0,f:0,c:0,kcal:0});
+ for(const k of ['p','f','c','kcal'])$(k+'Total').textContent=fmt(t[k]);
+ $('goalText').textContent=fmt(state.goal);$('meter').max=state.goal;$('meter').value=Math.min(state.goal,t.kcal);
+ const rem=round(state.goal-t.kcal);$('balance').textContent=rem<0?fmt(-rem)+' kcal 超過':'残り '+fmt(rem)+' kcal';$('balance').classList.toggle('over',rem<0);
+ $('empty').hidden=meals.length>0;$('count').textContent=meals.length+' 件';$('mealList').replaceChildren();
+ for(const m of meals){const li=make('li',undefined,'meal'),top=make('div',undefined,'mealtop'),actions=make('div',undefined,'actions');top.append(make('b',m.name),make('span',fmt(m.kcal)+' kcal'));li.append(top,make('div',m.type+' ・ P '+fmt(m.p)+' g ／ F '+fmt(m.f)+' g ／ C '+fmt(m.c)+' g','mealnote'));
+ const edit=make('button','編集'),del=make('button','削除');edit.type=del.type='button';
+ edit.addEventListener('click',()=>openEditor(m));del.addEventListener('click',()=>{if(confirm('「'+m.name+'」を削除しますか？')&&save({...state,meals:state.meals.filter(e=>e.id!==m.id)})){render();notify('削除しました。')}});
+ actions.append(edit,del);li.append(actions);$('mealList').append(li);}
+}
+function live(){const ns=['p','f','c'].map(k=>Number($(k).value||0));$('calcHint').textContent=$('cal').value?'入力したカロリーを優先します。':ns.some(n=>n>0)?'PFCからの概算：'+fmt(kcalFrom(...ns))+' kcal':'カロリーを空欄にするとPFCから概算します。';}
+function openEditor(m=null,draft=false){
+ editing=draft?null:m?.id??null;$('mealForm').reset();$('editorTitle').textContent=editing?'食事を編集':'食事を記録';$('formErr').textContent='';
+ if(m){$('mealName').value=m.name;$('mealType').value=m.type;for(const k of ['p','f','c'])$(k).value=m[k];$('cal').value=m.kcal;}
+ $('editor').hidden=false;live();$('mealName').focus();
+}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);$('datePick').onchange=e=>go(e.target.value);
+$('add').onclick=()=>openEditor();$('cancel').onclick=()=>{$('editor').hidden=true;editing=null;$('add').focus()};
+$('mealForm').addEventListener('input',live);
+$('mealForm').onsubmit=e=>{e.preventDefault();const name=$('mealName').value.trim(),type=$('mealType').value,vals=['p','f','c'].map(k=>$(k).value),[p,f,c]=vals.map(x=>Number(x||0)),cal=$('cal').value,kcal=cal===''?kcalFrom(p,f,c):Number(cal);
+ if(cal===''&&vals.every(x=>x==='')){$('formErr').textContent='カロリーかPFCを入力してください。';return;}
+ const m={id:editing||newID(),date:day,name,type,p,f,c,kcal};if(!validEntry(m)){$('formErr').textContent='食事名または入力した数値を確認してください。';return;}
+ let meals=editing?state.meals.map(x=>x.id===editing?m:x):[...state.meals,m];if(save({...state,meals})){editing=null;$('editor').hidden=true;render();notify('食事を保存しました。');$('add').focus();}
+};
+$('goalOpen').onclick=()=>{$('goalInput').value=state.goal;$('goalDialog').showModal();$('goalInput').focus()};
+$('goalCancel').onclick=()=>$('goalDialog').close();$('goalForm').onsubmit=e=>{e.preventDefault();const g=Number($('goalInput').value);if(goalOk(g)&&save({...state,goal:g})){$('goalDialog').close();render();notify('上限を更新しました。');}};
+$('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,...state},null,2)],{type:'application/json'}));const a=make('a');a.download='pfc-calorie-log-'+today()+'.json';a.href=url;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);};
+$('import').onclick=()=>$('backupFile').click();$('backupFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>2000000)throw Error();const b=JSON.parse(await f.text());if(b.version!==1||!goalOk(b.goal)||!Array.isArray(b.meals)||!b.meals.every(validEntry))throw Error();const all=new Map(state.meals.map(m=>[m.id,m]));let count=0;for(const m of b.meals)if(!all.has(m.id)){all.set(m.id,m);count++}if(!confirm(count+' 件の食事を追加し、上限を '+fmt(b.goal)+' kcal に設定しますか？'))return;if(save({goal:b.goal,meals:[...all.values()]})){render();notify(count+' 件を取り込みました。')}}catch{notify('このバックアップは読み込めませんでした。',true)}};
+render();
+if(location.hash.startsWith('#meal=')){try{const raw=location.hash.slice(6);if(raw.length>2500)throw Error();const m=JSON.parse(decodeURIComponent(raw));if(!validEntry({...m,id:'draft'}))throw Error();go(m.date);openEditor(m,true);notify('入力候補を表示しました。内容を確認して保存してください。');}catch{notify('食事の入力リンクを読み込めませんでした。',true);}history.replaceState(null,'',location.pathname+location.search);}
+</script>
+</body>
+</html>
