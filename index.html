@@ -93,9 +93,48 @@ $('mealForm').onsubmit=e=>{e.preventDefault();const name=$('mealName').value.tri
 $('goalOpen').onclick=()=>{$('goalInput').value=state.goal;$('goalDialog').showModal();$('goalInput').focus()};
 $('goalCancel').onclick=()=>$('goalDialog').close();$('goalForm').onsubmit=e=>{e.preventDefault();const g=Number($('goalInput').value);if(goalOk(g)&&save({...state,goal:g})){$('goalDialog').close();render();notify('上限を更新しました。');}};
 $('export').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,...state},null,2)],{type:'application/json'}));const a=make('a');a.download='pfc-calorie-log-'+today()+'.json';a.href=url;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);};
-$('import').onclick=()=>$('backupFile').click();$('backupFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>2000000)throw Error();const b=JSON.parse(await f.text());if(b.version!==1||!goalOk(b.goal)||!Array.isArray(b.meals)||!b.meals.every(validEntry))throw Error();const all=new Map(state.meals.map(m=>[m.id,m]));let count=0;for(const m of b.meals)if(!all.has(m.id)){all.set(m.id,m);count++}if(!confirm(count+' 件の食事を追加し、上限を '+fmt(b.goal)+' kcal に設定しますか？'))return;if(save({goal:b.goal,meals:[...all.values()]})){render();notify(count+' 件を取り込みました。')}}catch{notify('このバックアップは読み込めませんでした。',true)}};
+$('import').onclick=()=>$('backupFile').click();$('backupFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{if(f.size>2000000)throw Error();const b=JSON.parse(await f.text());if(b.version!==1||!goalOk(b.goal)||!Array.isArray(b.meals)||!b.meals.every(validEntry))throw Error();const all=new Map(state.meals.map(m=>[m.id,m]));let count=0;for(const m of b.meals)if(!all.has(m.id)){all.set(m.id,m);count++}if(!confirm(count+' 件の食事を追加し、上限を '+fmt(b.goal)+' kcal に設定しますか？'))return;if(save({goal:b.goal,meals:[...all.values()],favorites:mergeFavoriteBackup(b.favorites)})){render();drawFavorites();notify(count+' 件を取り込みました。')}}catch{notify('このバックアップは読み込めませんでした。',true)}};
 render();
 if(location.hash.startsWith('#meal=')){try{const raw=location.hash.slice(6);if(raw.length>2500)throw Error();const m=JSON.parse(decodeURIComponent(raw));if(!validEntry({...m,id:'draft'}))throw Error();go(m.date);openEditor(m,true);notify('入力候補を表示しました。内容を確認して保存してください。');}catch{notify('食事の入力リンクを読み込めませんでした。',true);}history.replaceState(null,'',location.pathname+location.search);}
+</script>
+<script>
+// PFC favorites: templates are saved separately from daily entries.
+const favoriteList=()=>Array.isArray(state.favorites)?state.favorites.filter(validEntry):[];
+const favoriteKey=m=>JSON.stringify([m.name,m.type,m.kcal,m.p,m.f,m.c]);
+function mergeFavoriteBackup(rows){
+ if(rows!==undefined&&(!Array.isArray(rows)||!rows.every(validEntry)))throw Error();
+ const merged=new Map(favoriteList().map(f=>[favoriteKey(f),f]));
+ for(const f of rows||[])if(!merged.has(favoriteKey(f)))merged.set(favoriteKey(f),{...f,id:newID()});
+ return [...merged.values()];
+}
+const favoritePanel=make('section',undefined,'card'),favoriteHeading=make('h2','よく食べるもの'),favoriteHint=make('p','食事入力画面で「定番に保存」を押すと、ここからワンタップで記録できます。','hint');
+favoriteHeading.id='favoriteHeading';favoritePanel.setAttribute('aria-labelledby','favoriteHeading');
+const favoriteSearch=make('input');favoriteSearch.type='search';favoriteSearch.placeholder='定番の名前で検索';favoriteSearch.setAttribute('aria-label','定番の名前で検索');favoriteSearch.style.cssText='width:100%;margin-top:10px;min-height:44px;border:1px solid #c8dacc;border-radius:9px;padding:8px;color:inherit;font:inherit';
+const favoriteRows=make('ol'),favoriteStatus=make('p',undefined,'status');favoriteStatus.setAttribute('role','status');
+favoritePanel.append(favoriteHeading,favoriteHint,favoriteSearch,favoriteRows,favoriteStatus);$('editor').after(favoritePanel);
+function drawFavorites(){
+ const all=favoriteList(),search=favoriteSearch.value.trim().normalize('NFKC').toLowerCase();favoriteSearch.hidden=all.length===0;
+ favoriteRows.replaceChildren();let shown=0;
+ for(const f of all){if(!f.name.normalize('NFKC').toLowerCase().includes(search))continue;shown++;
+  const row=make('li',undefined,'meal'),tools=make('div',undefined,'cardhead'),use=make('button',f.name+' を記録','primary'),del=make('button','定番を削除');
+  use.type=del.type='button';use.style.cssText='flex:1;overflow-wrap:anywhere;text-align:left';del.setAttribute('aria-label',f.name+' を定番から削除');
+  use.onclick=()=>{if(save({...state,meals:[...state.meals,{...f,id:newID(),date:day}]})){render();favoriteStatus.textContent=day+' に「'+f.name+'」を記録しました。';notify(f.name+' を記録しました。');}};
+  del.onclick=()=>{if(confirm('「'+f.name+'」を定番から削除しますか？ 過去の食事記録は残ります。')&&save({...state,favorites:favoriteList().filter(x=>x.id!==f.id)})){drawFavorites();favoriteStatus.textContent='定番から削除しました。';}};
+  tools.append(use,del);row.append(tools,make('small',f.type+' ・ '+fmt(f.kcal)+' kcal ・ P '+fmt(f.p)+' g / F '+fmt(f.f)+' g / C '+fmt(f.c)+' g','hint'));favoriteRows.append(row);
+ }
+ if(all.length&&!shown)favoriteRows.append(make('li','該当する定番はありません。','empty'));
+}
+favoriteSearch.addEventListener('input',drawFavorites);
+const saveFavorite=make('button','定番に保存');saveFavorite.type='button';saveFavorite.id='saveFavorite';$('mealForm').append(saveFavorite);
+saveFavorite.onclick=()=>{
+ if(!$('mealForm').reportValidity())return;
+ const name=$('mealName').value.trim(),type=$('mealType').value,cals=$('cal').value,raw=['p','f','c'].map(k=>$(k).value),[p,f,c]=raw.map(x=>Number(x||0));
+ const m={id:newID(),date:day,name,type,p,f,c,kcal:cals===''?kcalFrom(p,f,c):Number(cals)};
+ if((cals===''&&raw.every(x=>x===''))||!validEntry(m)){$('formErr').textContent='食事名とカロリーまたはPFCを確認してください。';return;}
+ if(favoriteList().some(x=>favoriteKey(x)===favoriteKey(m))){$('formErr').textContent='同じ定番はすでに保存されています。';return;}
+ if(save({...state,favorites:[m,...favoriteList()]})){favoriteSearch.value='';drawFavorites();$('formErr').textContent='';$('editor').hidden=true;editing=null;notify('定番に保存しました。食事記録はまだ追加していません。');favoriteStatus.textContent='定番に保存しました。';favoriteRows.querySelector('button')?.focus();}
+};
+drawFavorites();
 </script>
 </body>
 </html>
